@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>The office</title>
+<style>
+  :root { --bg:transparent; --top:38px; --gap:185px; --ink:#f1ecfa; --dim:#a79dbd; --amber:#ffb84d; --green:#58d884; --blue:#7ad4ff; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); overflow:hidden;
+    font:13px/1.3 ui-rounded,"SF Pro Rounded",system-ui,sans-serif; -webkit-user-select:none; user-select:none; }
+  /* the camera sits in the middle of the header, so everything keeps to the sides */
+  header { height:var(--top); display:flex; justify-content:space-between; font-weight:600; font-size:12px; }
+  header > div { width:calc(50% - var(--gap) / 2); display:flex; align-items:center; gap:14px; padding:0 20px; min-width:0; }
+  header > div:last-child { justify-content:flex-end; padding-right:12px; }
+  header b { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  header b.note { color:var(--blue); }
+  #min { width:26px; height:26px; margin-left:2px; border:0; border-radius:8px; background:#2a2238; cursor:pointer; display:grid; place-items:center; }
+  #min::before { content:""; width:11px; height:2px; border-radius:1px; background:var(--ink); }
+  #min:hover { background:#43365a; }
+  button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+  header span { display:inline-flex; align-items:center; gap:7px; color:var(--dim); font-variant-numeric:tabular-nums; }
+  header span::before { content:""; width:8px; height:8px; border-radius:2px; background:var(--c); }
+  header .needs.on { color:var(--amber); }
+  #stage { position:absolute; inset:var(--top) 0 0 0; }
+  #room { position:absolute; }
+  canvas { display:block; width:100%; height:100%; image-rendering:pixelated; border-radius:16px; }
+  .w { position:absolute; transform:translateX(-50%); background:none; border:0; padding:0; color:inherit; font:inherit;
+    cursor:pointer; text-align:center; }
+  .w i { position:absolute; left:50%; transform:translateX(-50%); bottom:100%; }
+  .w b,.w small { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .w b { font-weight:650; font-size:var(--name); }
+  .w small { font:var(--line)/1.35 ui-monospace,"SF Mono",Menlo,monospace; color:var(--dim); }
+  .w.needs b,.w.needs small { color:var(--amber); }
+  .w.moving small { visibility:hidden; }
+  .w:hover b { text-decoration:underline; text-underline-offset:2px; }
+  .w:focus-visible { outline:2px solid var(--blue); outline-offset:3px; border-radius:4px; }
+  #tip { position:absolute; z-index:999; max-width:300px; padding:9px 12px; border-radius:9px; background:#2a2238; color:var(--ink);
+    box-shadow:0 8px 24px #0009; pointer-events:none; opacity:0; transition:opacity .12s; }
+  #tip.on { opacity:1; }
+  #tip p { margin:3px 0 0; color:var(--dim); overflow-wrap:anywhere; }
+  #empty { position:absolute; transform:translate(-50%,-50%); text-align:center; width:min(340px,80%); padding:14px 18px;
+    background:#1d1728e6; border-radius:12px; }
+  #empty p { margin:4px 0 0; color:var(--dim); }
+  #say { position:absolute; z-index:500; width:290px; transform:translate(-50%,-100%); padding:12px 14px; border-radius:14px;
+    background:#f6f1e7; color:#241c2e; box-shadow:0 10px 26px #0008; animation:pop .18s ease-out; }
+  #say::after { content:""; position:absolute; left:50%; bottom:-6px; width:12px; height:12px; margin-left:-6px; background:inherit; transform:rotate(45deg); }
+  @keyframes pop { from { opacity:0; transform:translate(-50%,-94%) scale(.96); } }
+  #say p { margin:0; font-size:14px; line-height:1.35; font-weight:550; overflow-wrap:anywhere; }
+  #say div { display:flex; gap:8px; margin-top:10px; align-items:center; }
+  #say button { border:0; border-radius:8px; padding:6px 12px; font:inherit; font-weight:650; cursor:pointer; background:#e2d8c6; color:#3a2f47; }
+  #say button:hover { background:#d5c8b1; }
+  #say #yes { background:#3a2f63; color:#fff; } #say #yes:hover { background:#4c3f80; }
+  #say #reel { margin-left:auto; padding:6px 2px; background:none; color:#5a43a8; text-decoration:underline; text-underline-offset:2px; }
+  #paper { position:absolute; z-index:1000; inset:14px 0 26px; margin:auto; width:min(620px,88%); display:flex; flex-direction:column;
+    background:#f6f1e7; color:#241c2e; border-radius:14px; box-shadow:0 14px 40px #000b; }
+  #paper h1 { margin:0; padding:14px 18px 10px; font-size:16px; }
+  #text { flex:1; min-height:0; overflow:auto; padding:0 18px 8px; font-size:13.5px; line-height:1.5; -webkit-user-select:text; user-select:text; overflow-wrap:anywhere; }
+  #text p { margin:0 0 8px; } #text h2 { margin:14px 0 5px; font-size:14px; } #text .li { padding-left:16px; text-indent:-11px; margin-bottom:5px; }
+  #text a { color:#5a43a8; cursor:pointer; text-decoration:underline; text-underline-offset:2px; }
+  #paper footer { display:flex; justify-content:flex-end; gap:8px; padding:10px 14px; }
+  #paper button { border:0; border-radius:8px; padding:6px 12px; font:inherit; font-weight:650; cursor:pointer; background:#e2d8c6; color:#3a2f47; }
+  #paper #shut { background:#3a2f63; color:#fff; }
+  @media (prefers-reduced-motion: reduce) { #say { animation:none; } }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div><b id="title">The office</b></div>
+  <div><span style="--c:var(--blue)"><em id="n1" style="font-style:normal">0 working</em></span>
+  <span class="needs" id="needs" style="--c:var(--amber)"><em id="n2" style="font-style:normal">0 need you</em></span>
+  <span style="--c:var(--green)"><em id="n3" style="font-style:normal">0 on break</em></span>
+  <button id="min" type="button" aria-label="Make it small again" title="Make it small again"></button></div>
+</header>
+<div id="stage"><div id="room"><canvas id="c"></canvas><div id="tags"></div>
+  <div id="empty" hidden><b>Nobody is in yet</b><p>Start something with Claude and a worker will walk in and sit down.</p></div>
+    <div id="say" role="dialog" aria-label="An idea" hidden><p></p><div><button id="yes" type="button">go for it</button><button id="nah" type="button">nah</button><button id="reel" type="button">see the reel</button></div></div></div>
+  <div id="paper" role="dialog" aria-label="What they found" hidden><h1></h1><div id="text" tabindex="0"></div><footer><button id="file" type="button">Open the file</button><button id="shut" type="button">Close</button></footer></div>
+  <div id="tip" role="status"></div></div>
+<script>
+"use strict";
+const W = 440, H = 240, $ = (id) => document.getElementById(id);
+const cv = $("c"), g = cv.getContext("2d"), room = $("room"), tags = $("tags"), tip = $("tip");
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let K = 3, S = 2;
+
+// ---- places
+const COLS = [72, 138, 204, 270], ROWS = [90, 143, 196];
+const DESKS = ROWS.flatMap((y) => COLS.map((x) => ({ x, y })));
+const VISIT = { x: 171, y: 122 };   // where a visitor stands to talk
+const DOOR = { x: 22, y: 56 }, LEFT = 24, RIGHT = 311, HALL = 230, IN = 333;
+const BREAK = [[350,99,"sit"],[380,99,"sit"],[417,82,"coffee"],[414,124,"bag"],[354,160],[418,166],[352,194],[420,200],[386,160],[386,206],[358,228],[404,232]]
+  .map(([x, y, how]) => ({ x, y, how }));
+
+// ---- people
+const SKINS = [["#d97a57","#9e5138"],["#7f9cf0","#4f63b4"],["#6cc3a0","#3e8469"],["#e0b04c","#9c742a"],["#c883d8","#84508f"],["#e58aa0","#a3526a"],["#8fb9c9","#557d8c"],["#b7c46a","#77823a"]];
+const HATS = ["none","phones","beanie","tie","cap","flower","glasses","bow"];
+const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const people = new Map();
+let now = 0;
+
+function route(p, to, kind) {
+  // desk rows are walked behind the desks, the break room through the gap at the bottom
+  const a = [], atBreak = p.x > 322, goBreak = to.x > 322;
+  if (atBreak && !goBreak) a.push([IN, p.y], [IN, HALL], [RIGHT, HALL]);
+  if (!atBreak && goBreak) a.push([RIGHT, p.y], [RIGHT, HALL], [IN, HALL], [IN, to.y]);
+  else if (atBreak && goBreak) a.push([IN, p.y], [IN, to.y]);
+  else { const side = atBreak ? RIGHT : LEFT; if (Math.abs(p.y - to.y) > 1) a.push([side, atBreak ? HALL : p.y], [side, to.y]); }
+  a.push([to.x, to.y]);
+  p.path = a; p.at = kind;
+  if (still) { p.x = to.x; p.y = to.y; p.path = []; }
+}
+
+function settle(p) {
+  const s = p.data.state;
+  if (p.guest) { if (p.at !== "visit") route(p, VISIT, "visit"); return; }
+  if (s === "working" || s === "needs") {
+    if (p.desk != null) return;
+    leaveSpot(p);
+    const used = new Set([...people.values()].map((q) => q.desk));
+    const i = DESKS.findIndex((_, k) => !used.has(k));
+    p.outside = i < 0;
+    if (i < 0) return;
+    p.desk = i;
+    route(p, { x: DESKS[i].x, y: DESKS[i].y - 2 }, "desk");
+  } else if (p.spot == null) {
+    p.desk = null;
+    const used = new Set([...people.values()].map((q) => q.spot));
+    const i = BREAK.findIndex((_, k) => !used.has(k));
+    p.outside = i < 0;
+    if (i < 0) return;
+    p.spot = i;
+    route(p, BREAK[i], "break");
+  }
+}
+function leaveSpot(p) { p.spot = null; }
+function go(p) { p.leaving = true; p.desk = null; leaveSpot(p); route(p, DOOR, "door"); if (still) drop(p); }
+function drop(p) { p.el.remove(); if (people.get(p.data.id) === p) people.delete(p.data.id); if (hot === p) hide(); }
+
+function arrive(w, delay) {
+  const h = hash(w.id), el = document.createElement("button");
+  el.className = "w"; el.type = "button";
+  el.append(document.createElement("b"), document.createElement("small"));
+  const old = people.get(w.id); if (old) old.el.remove();
+  const p = { data: w, x: DOOR.x, y: DOOR.y, path: [], skin: SKINS[h % 8], hat: w.helper ? "cap" : HATS[(h >>> 5) % 8], ph: (h >>> 9) % 100 / 10, el, desk: null, spot: null, delay };
+  el.onclick = () => { if (!p.guest) post({ jump: p.data.id }); };
+  el.onmouseenter = el.onfocus = () => { if (!p.guest) show(p); };
+  el.onmouseleave = el.onblur = hide;
+  tags.append(el); people.set(w.id, p);
+  return p;
+}
+
+// ---- visitors: someone with an idea, or on their way to one
+let guest = null, asked = null;
+function greet(w) {
+  if (guest && (!w || guest.data.id !== w.id)) {
+    if (w && guest.data.id === "thinking") people.delete("thinking"), people.set(w.id, guest);  // the same person, now with an idea
+    else { guest.guest = false; go(guest); guest = null; $("say").hidden = true; }
+  }
+  if (!w) return;
+  if (!guest) { guest = arrive({ ...w, state: "pitch" }, .4); guest.guest = true; }
+  guest.data = { ...w, state: "pitch" };
+  guest.el.children[0].textContent = w.name; guest.el.children[1].textContent = "";
+  settle(guest);
+}
+function talk() {
+  const box = $("say"), on = guest && !guest.path.length && !(guest.delay > 0);
+  if (!on) { box.hidden = true; asked = null; return; }
+  if (asked === guest.data.id) return;
+  asked = guest.data.id;
+  const w = guest.data, idea = w.id !== "thinking";
+  box.querySelector("p").textContent = w.line;
+  box.querySelector("div").hidden = !idea; $("reel").hidden = !w.reel;
+  box.hidden = true; void box.offsetWidth; box.hidden = false;
+}
+$("yes").onclick = () => { const p = guest; if (!p) return; guest = null; $("say").hidden = true; p.guest = false; p.hold = Date.now() + 3000; p.at = ""; p.data.state = "working"; settle(p); post({ take: p.data.id }); };
+$("nah").onclick = () => { const p = guest; if (!p) return; guest = null; $("say").hidden = true; p.guest = false; go(p); post({ pass: p.data.id }); };
+$("reel").onclick = () => { if (guest?.data.reel) post({ open: guest.data.reel }); };
+
+// ---- what someone found out
+let sheet = null;
+function rich(line, into) {   // **bold**, [text](link) and bare links; everything else stays text
+  const re = /\*\*(.+?)\*\*|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s)>\]]+)|`([^`]+)`/g;
+  let at = 0, m;
+  while ((m = re.exec(line))) {
+    into.append(line.slice(at, m.index)); at = re.lastIndex;
+    const e = document.createElement(m[1] ? "b" : m[5] ? "code" : "a");
+    e.textContent = m[1] || m[5] || m[2] || m[4];
+    if (m[3] || m[4]) { const u = m[3] || m[4]; e.title = u; e.tabIndex = 0; e.onclick = () => post({ open: u }); e.onkeydown = (k) => { if (k.key === "Enter") post({ open: u }); }; }
+    into.append(e);
+  }
+  into.append(line.slice(at));
+}
+function paper(d) {
+  sheet = d.id; hide(); $("paper").querySelector("h1").textContent = d.title;
+  const t = $("text"); t.textContent = "";
+  for (const raw of String(d.text).split("\n")) {
+    const line = raw.trim(); if (!line || /^[-*_]{3,}$/.test(line)) continue;
+    const head = /^#{1,6}\s+(.*)/.exec(line), li = /^(?:[-*•]|(\d+)[.)])\s+(.*)/.exec(line);
+    const e = document.createElement(head ? "h2" : "p");
+    if (li) { e.className = "li"; e.append((li[1] ? li[1] + "." : "•") + " "); }
+    rich(head ? head[1].replace(/\*\*/g, "") : li ? li[2] : line, e); t.append(e);
+  }
+  $("paper").hidden = false; t.scrollTop = 0; $("shut").focus({ preventScroll: true });
+}
+$("shut").onclick = () => { $("paper").hidden = true; };
+$("file").onclick = () => post({ file: sheet });
+$("min").onclick = () => post({ close: true });
+addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if ($("paper").hidden) post({ close: true }); else $("paper").hidden = true; });
+addEventListener("contextmenu", (e) => { if (!e.target.closest("#text")) e.preventDefault(); });
+
+function update(d) {
+  const list = Array.isArray(d.workers) ? d.workers : [], ids = new Set(list.map((w) => w.id));
+  greet(d.pitch || (d.thinking ? { id: "thinking", name: "", line: "hey! one sec, im looking at what youve been working on" } : null));
+  for (const p of [...people.values()]) if (!p.guest && !ids.has(p.data.id) && !p.leaving && !(p.hold > Date.now())) go(p);
+  let wait = 0;
+  for (const w of list) {
+    let p = people.get(w.id);
+    if (!p) {
+      p = arrive(w, wait); wait += .5;
+      if (d.first && !w.fresh) p.jump = true;
+    }
+    p.data = w; p.leaving = false;
+    settle(p);
+    if (p.jump) { const e = p.path.at(-1); if (e) [p.x, p.y] = e; p.path = []; p.jump = false; }
+    const [b, s] = p.el.children;
+    b.textContent = w.name; s.textContent = w.state === "needs" ? "needs you" : w.state === "done" ? "" : w.line || "getting started";
+    p.el.setAttribute("aria-label", `${w.name}, ${w.state === "needs" ? "needs you" : w.state}. Open it`);
+  }
+  const n = (s) => list.filter((w) => w.state === s).length;
+  $("n1").textContent = n("working") + " working";
+  $("n2").textContent = n("needs") + (n("needs") === 1 ? " needs you" : " need you");
+  $("needs").classList.toggle("on", n("needs") > 0);
+  $("n3").textContent = n("done") + " on break";
+  $("empty").hidden = list.length > 0 || !!guest;
+  $("title").textContent = d.note || "The office"; $("title").classList.toggle("note", !!d.note);
+  if (hot) show(hot);
+}
+function post(m) { try { webkit.messageHandlers.forge.postMessage(m); } catch { console.log(m); } }
+
+let hot = null;
+function ago(t) { const s = Math.max(0, Date.now() / 1000 - t); return s < 60 ? "just now" : s < 3600 ? Math.floor(s / 60) + " min" : Math.floor(s / 3600) + " h " + Math.floor(s % 3600 / 60) + " min"; }
+function show(p) {
+  hot = p; const w = p.data; tip.textContent = "";
+  const b = document.createElement("b"), a = document.createElement("p"), c = document.createElement("p");
+  b.textContent = w.name;
+  a.textContent = `${w.place} · ${w.state === "done" ? "finished" : w.state === "needs" ? "waiting for you" : "working"} · ${ago(w.since)}`;
+  c.textContent = w.line || "";
+  tip.append(b, a); if (w.line) tip.append(c);
+  tip.classList.add("on");
+  const r = p.el.getBoundingClientRect(), t = tip.getBoundingClientRect(), st = $("stage").getBoundingClientRect();
+  tip.style.left = Math.max(8, Math.min(st.width - t.width - 8, r.left + r.width / 2 - t.width / 2)) + "px";
+  const below = r.bottom - st.top + 8, above = r.top - st.top - 34 * S - t.height;
+  tip.style.top = (below + t.height < st.height - 6 ? below : Math.max(4, above)) + "px";
+}
+function hide() { hot = null; tip.classList.remove("on"); }
+
+// ---- drawing
+const R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+const glow = (x, y, r, c, a) => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, c); q.addColorStop(1, "transparent"); g.globalAlpha = a; g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.globalAlpha = 1; };
+const bg = document.createElement("canvas"); bg.width = W; bg.height = H;
+function paintRoom() {
+  const real = g; const b = bg.getContext("2d");
+  const r = (x, y, w, h, c) => { b.fillStyle = c; b.fillRect(x, y, w, h); };
+  // floor boards
+  for (let y = 44, n = 0; y < H; y += 7, n++) {
+    let x = -(hash("f" + n) % 60);
+    while (x < W) { const h = hash(n + "p" + x), l = 58 + h % 50; r(x, y, l, 7, ["#46364a", "#433347", "#49394c"][h % 3]); r(x, y, l, 1, "#4f3e52"); r(x + l - 1, y, 1, 7, "#372a3c"); x += l; }
+  }
+  // rock wall
+  r(0, 0, W, 44, "#231b30");
+  for (let i = 0; i < 90; i++) { const h = hash("r" + i); r(h % W, (h >>> 10) % 40, 4 + (h >>> 3) % 9, 2 + (h >>> 7) % 3, i % 3 ? "#2b2239" : "#1d1628"); }
+  r(0, 42, W, 2, "#171121");
+  for (let i = 0; i < 26; i++) { const h = hash("s" + i), x = h % W, l = 3 + (h >>> 9) % 7; r(x, 0, 5, l, "#171121"); r(x + 1, l, 3, 3, "#171121"); r(x + 2, l + 3, 1, 2, "#171121"); }
+  // door
+  r(12, 12, 20, 32, "#5b3f2a"); r(14, 14, 16, 30, "#7a5638"); r(21, 14, 1, 30, "#5b3f2a"); r(27, 29, 2, 2, "#ffcf6b");
+  r(10, 44, 24, 5, "#54406a");
+  // window: night sky
+  for (const x of [98, 226]) { r(x - 2, 9, 44, 26, "#4a3a5e"); r(x, 11, 40, 22, "#1a2450"); r(x, 25, 40, 8, "#26366e"); r(x + 19, 11, 2, 22, "#4a3a5e");
+    for (let i = 0; i < 9; i++) { const h = hash(x + "k" + i); r(x + h % 40, 12 + (h >>> 8) % 12, 1, 1, "#ffe9a8"); } }
+  r(126, 14, 6, 6, "#ffe085"); r(129, 13, 4, 4, "#1a2450");
+  // crystals
+  for (const [x, c, d] of [[62,"#7fe0ff","#3d8fc0"],[186,"#cf97ff","#8558bd"],[300,"#7fe0ff","#3d8fc0"],[428,"#cf97ff","#8558bd"]]) { r(x, 34, 3, 10, c); r(x + 3, 38, 3, 6, d); r(x - 3, 39, 3, 5, d); r(x, 34, 1, 8, "#fff"); }
+  // break room: wall with a gap at the bottom, rug, furniture
+  r(322, 44, H, 0, "#000"); r(323, 44, W - 323, H - 44, "#33304f");
+  for (let y = 44; y < H; y += 12) for (let x = 323 + (y / 12 % 2 ? 0 : 6); x < W; x += 12) r(x, y, 6, 6, "#383556");
+  r(319, 44, 5, 172, "#54406a"); r(319, 44, 2, 172, "#6a5384"); r(319, 214, 5, 3, "#3d2e4f");
+  r(342, 142, 88, 70, "#5a3b5c"); r(344, 144, 84, 66, "#7c4d6d"); r(347, 147, 78, 60, "#8b5a78"); r(349, 149, 74, 56, "#7c4d6d"); for (let x = 343; x < 429; x += 4) { r(x, 140, 2, 2, "#8b5a78"); r(x, 212, 2, 2, "#8b5a78"); }
+  // counter and coffee machine
+  r(390, 50, 44, 14, "#6d4c33"); r(390, 50, 44, 3, "#8d6646"); r(396, 38, 12, 13, "#aeb6c4"); r(398, 41, 8, 5, "#3a3f4d"); r(399, 47, 6, 3, "#1f2230"); r(416, 45, 5, 6, "#e9e4f5"); r(424, 45, 5, 6, "#d97a57");
+  // plants
+  for (const [x, y] of [[334, 50], [305, 50]]) { r(x - 3, y + 4, 8, 8, "#a5623f"); r(x - 5, y - 6, 12, 10, "#3f8a5b"); r(x - 2, y - 10, 6, 6, "#57ad74"); r(x - 7, y - 2, 4, 4, "#57ad74"); }
+}
+function sofa() { R(338, 84, 54, 8, "#46539c"); R(338, 92, 54, 9, "#5b6bc4"); R(364, 92, 1, 9, "#46539c"); R(335, 88, 5, 15, "#39458a"); R(390, 88, 5, 15, "#39458a"); R(338, 101, 54, 3, "#333d78"); }
+function bag() { R(405, 115, 18, 11, "#b8893a"); R(407, 112, 14, 4, "#d6a54c"); R(403, 121, 22, 6, "#a07530"); }
+function table() { // a chess table
+  R(372, 176, 28, 4, "#a87849"); R(372, 180, 28, 7, "#7e5735"); R(374, 187, 2, 3, "#4f3520"); R(396, 187, 2, 3, "#4f3520");
+  for (let i = 0; i < 16; i++) R(378 + i % 8 * 2, 176 + (i >> 3) * 2, 2, 2, (i + (i >> 3)) % 2 ? "#3c2f49" : "#efe6d8");
+  R(379, 172, 2, 4, "#efe6d8"); R(385, 173, 2, 3, "#2a2036"); R(391, 172, 2, 4, "#2a2036"); R(389, 174, 1, 2, "#efe6d8");
+}
+
+function desk(x, y, p, t) {
+  const s = p && !p.path.length ? p.data.state : null;
+  R(x - 21, y, 42, 4, "#a87849"); R(x - 21, y + 4, 42, 1, "#6d4a2b"); R(x - 20, y + 5, 40, 9, "#7e5735"); R(x - 20, y + 5, 40, 1, "#8d6440");
+  R(x - 20, y + 14, 3, 2, "#4f3520"); R(x + 17, y + 14, 3, 2, "#4f3520");
+  // laptop, seen from behind; lamp; mug
+  const lit = s === "working" || s === "needs";
+  R(x - 7, y - 6, 14, 8, lit ? "#c9d0dd" : "#6b6480"); R(x - 6, y - 5, 12, 6, lit ? "#8d95a8" : "#575069"); R(x - 1, y - 3, 2, 2, s === "needs" ? "#ffb84d" : lit ? "#7ad4ff" : "#6b6480");
+  R(x + 14, y - 1, 5, 1, "#3c3350"); R(x + 16, y - 8, 1, 7, "#3c3350"); R(x + 12, y - 10, 6, 3, lit ? (s === "needs" ? "#ffb84d" : "#ffd98a") : "#574a6b");
+  if (p) { R(x - 18, y - 3, 4, 4, "#e9e4f5"); R(x - 14, y - 2, 1, 2, "#e9e4f5"); }
+}
+
+function bot(p, t) {
+  const moving = p.path.length > 0, st = p.data.state, [c, d] = p.skin, k = t + p.ph;
+  const how = p.at === "break" && !moving && p.spot != null ? BREAK[p.spot].how : null;
+  const typing = !moving && p.at === "desk" && st === "working", needs = !moving && st === "needs", hi = !moving && p.guest;
+  let step = moving ? Math.floor(k * 8) % 2 : 0, bob = still ? 0 : moving ? step : typing ? Math.floor(k * 5) % 2 && Math.floor(k * .7) % 3 ? 1 : 0 : Math.floor(k * 1.2) % 2 && !how ? 1 : 0;
+  const small = p.data.helper ? 1 : 0;
+  const x = Math.round(p.x) - 6, y = Math.round(p.y) - 17 + bob + small * 2 - (how === "sit" ? 3 : how === "bag" ? 4 : 0);
+  const eye = needs ? "#ffb84d" : st === "done" ? "#58d884" : "#8fe3ff";
+  if (!how && p.at !== "desk" || moving) { g.globalAlpha = .28; R(p.x - 6, p.y - 1, 12, 3, "#000"); g.globalAlpha = 1; }
+  // legs
+  if (moving) { R(x + 3 + step, y + 15 - bob, 2, 2 + step, "#4b475c"); R(x + 7 - step, y + 15 - bob, 2, 3 - step, "#4b475c"); }
+  else if (how === "sit" || how === "bag") { R(x + 2, y + 15, 3, 2, "#4b475c"); R(x + 7, y + 15, 3, 2, "#4b475c"); }
+  else { R(x + 3, y + 15 - bob, 2, 2, "#4b475c"); R(x + 7, y + 15 - bob, 2, 2, "#4b475c"); }
+  // body and head
+  R(x + 2, y + 10, 8, 5, d); R(x + 4, y + 11, 4, 2, c);
+  R(x + 1, y + 2, 10, 8, c); R(x + 1, y + 9, 10, 1, d); R(x + 2, y + 4, 8, 4, "#201a26");
+  const nap = st === "done" && Date.now() / 1000 - p.data.since > 1800 && how;
+  const blink = !still && Math.floor(k * 3) % 13 === 0;
+  if (nap || blink) { R(x + 3, y + 6, 2, 1, eye); R(x + 7, y + 6, 2, 1, eye); } else { R(x + 3, y + 5, 2, 2, eye); R(x + 7, y + 5, 2, 2, eye); }
+  // arms
+  if (needs) { const wv = still ? 0 : Math.floor(k * 4) % 2; R(x + 10, y + 5, 2, 6, d); R(x + 10 + wv, y - 1, 2, 7, d); R(x + 10 + wv, y - 3, 3, 3, c); R(x, y + 11, 2, 3, d); }
+  else if (hi && Math.floor(k / 1.6) % 3 === 0) { const wv = still ? 0 : Math.floor(k * 5) % 2; R(x + 10, y + 5, 2, 6, d); R(x + 10 + wv, y + 1, 2, 5, d); R(x + 10 + wv, y - 1, 3, 3, c); R(x + 1, y + 11, 1, 3, d); }
+  else if (typing) { const q = still ? 0 : Math.floor(k * 9) % 2; R(x + 1, y + 12 + q, 2, 2, c); R(x + 9, y + 13 - q, 2, 2, c); }
+  else { R(x + 1, y + 11, 1, 3, d); R(x + 10, y + 11, 1, 3, d); if (how === "coffee" || (st === "done" && p.ph > 6 && !moving && !how)) { R(x + 10, y + 11, 2, 2, c); R(x + 11, y + 9, 3, 3, "#e9e4f5"); } }
+  // something of their own
+  switch (p.hat) {
+    case "phones": R(x + 1, y + 1, 10, 1, "#2a2438"); R(x, y + 4, 2, 4, "#e5566f"); R(x + 10, y + 4, 2, 4, "#e5566f"); break;
+    case "beanie": R(x + 1, y, 10, 3, "#c14f5f"); R(x + 1, y + 2, 10, 1, "#efe6d8"); R(x + 5, y - 2, 2, 2, "#efe6d8"); break;
+    case "cap": R(x + 1, y, 10, 3, "#3f6fc4"); R(x + 9, y + 2, 5, 1, "#2f549a"); break;
+    case "tie": R(x + 5, y + 10, 2, 4, "#c14f5f"); R(x + 5, y, 1, 2, "#7d7892"); R(x + 5, y - 1, 1, 1, eye); break;
+    case "flower": R(x + 8, y, 3, 3, "#ffd45c"); R(x + 9, y + 1, 1, 1, "#d0763a"); break;
+    case "glasses": R(x + 2, y + 4, 4, 1, "#efe6d8"); R(x + 6, y + 4, 4, 1, "#efe6d8"); R(x + 2, y + 7, 4, 1, "#efe6d8"); R(x + 6, y + 7, 4, 1, "#efe6d8"); break;
+    case "bow": R(x + 3, y + 10, 2, 2, "#7ad4ff"); R(x + 7, y + 10, 2, 2, "#7ad4ff"); R(x + 5, y + 10, 2, 1, "#4aa6d8"); break;
+    default: R(x + 5, y, 1, 2, "#7d7892"); R(x + 5, y - 1, 1, 1, eye);
+  }
+  if (needs) { const f = still ? 0 : Math.floor(k * 2) % 2; R(x - 7, y - 6 - f, 7, 9, "#ffb84d"); R(x - 2, y + 3 - f, 2, 2, "#ffb84d"); R(x - 4, y - 4 - f, 1, 3, "#2a1c08"); R(x - 4, y - f, 1, 1, "#2a1c08"); }
+  if (nap) for (let i = 0; i < 2; i++) { const q = still ? .5 : (k * .4 + i * .5) % 1; g.globalAlpha = 1 - q; const a = x + 12 + q * 5, b = y - q * 9; R(a, b, 3, 1, "#cfe0ff"); R(a + 1, b + 1, 1, 1, "#cfe0ff"); R(a, b + 2, 3, 1, "#cfe0ff"); g.globalAlpha = 1; }
+}
+
+function walk(p, dt) {
+  if (p.delay > 0) { p.delay -= dt; return; }
+  let left = 62 * dt;
+  while (left > 0 && p.path.length) {
+    const [tx, ty] = p.path[0], dx = tx - p.x, dy = ty - p.y, l = Math.hypot(dx, dy);
+    if (l <= left) { p.x = tx; p.y = ty; p.path.shift(); left -= l; } else { p.x += dx / l * left; p.y += dy / l * left; left = 0; }
+  }
+  if (!p.path.length && p.leaving) drop(p);
+}
+
+let prev = 0;
+function frame(ms) {
+  requestAnimationFrame(frame);
+  if (ms - prev < 30) return;
+  const dt = Math.min(.1, (ms - prev) / 1000); prev = ms; now = ms / 1000;
+  for (const p of [...people.values()]) walk(p, dt);
+  draw(now);
+}
+function draw(t) {
+  g.setTransform(K, 0, 0, K, 0, 0); g.imageSmoothingEnabled = false;
+  g.drawImage(bg, 0, 0);
+  if (!still) for (let i = 0; i < 3; i++) { const q = (t * .5 + i / 3) % 1; g.globalAlpha = .5 * (1 - q); R(401 + Math.round(Math.sin(q * 6 + i) * 2), 36 - q * 12, 2, 2, "#d9d3ea"); g.globalAlpha = 1; }
+  const all = [...people.values()].filter((p) => !(p.delay > 0 || p.outside)), by = new Map(all.filter((p) => p.desk != null).map((p) => [p.desk, p]));
+  const things = DESKS.map((d, i) => ({ y: d.y + .5, f: () => desk(d.x, d.y, by.get(i), t) }));
+  things.push({ y: 98, f: sofa }, { y: 123, f: bag }, { y: 189, f: table });
+  for (const p of all) things.push({ y: p.y, f: () => bot(p, t) });
+  things.sort((a, b) => a.y - b.y).forEach((o) => o.f());
+  for (const [i, p] of by) if (!p.path.length) glow(DESKS[i].x, DESKS[i].y - 6, 26, p.data.state === "needs" ? "#ffb84d" : "#7ad4ff", .22);
+  glow(82, 20, 60, "#ffcf6b", .10); glow(204, 20, 60, "#ffcf6b", .10); glow(384, 60, 60, "#ffcf6b", .12);
+  for (const p of people.values()) tag(p);
+  talk();
+}
+function tag(p) {
+  const atDesk = p.at === "desk", mv = p.path.length > 0, e = p.el, D = p.desk != null ? DESKS[p.desk] : null;
+  const x = mv || !D ? p.x : D.x, y = mv || !D ? p.y + 2 : D.y + 17;
+  e.style.left = x * S + "px"; e.style.top = y * S + "px"; e.style.width = (atDesk && !mv ? 62 : mv ? 46 : 33) * S + "px";
+  e.classList.toggle("moving", mv); e.classList.toggle("needs", p.data.state === "needs");
+  e.hidden = p.delay > 0 || p.leaving || !!p.outside;
+  e.style.zIndex = Math.round(p.y);
+}
+function size() {
+  const st = $("stage").getBoundingClientRect();
+  S = Math.max(.8, Math.min((st.width - 28) / W, (st.height - 16) / H));
+  K = Math.max(1, Math.ceil(S * (devicePixelRatio || 1)));
+  cv.width = W * K; cv.height = H * K;
+  room.style.cssText = `width:${W * S}px;height:${H * S}px;left:${(st.width - W * S) / 2}px;top:${Math.max(0, (st.height - 14 - H * S) / 2)}px`;
+  $("say").style.left = VISIT.x * S + "px"; $("say").style.top = (VISIT.y - 25) * S + "px";
+  room.style.setProperty("--name", Math.max(10, Math.min(14, 5.4 * S)) + "px"); room.style.setProperty("--line", Math.max(9, Math.min(12, 4.6 * S)) + "px");
+  $("empty").style.left = 171 * S + "px"; $("empty").style.top = 130 * S + "px";
+  draw(now);
+}
+paintRoom(); addEventListener("resize", size); size(); requestAnimationFrame(frame);
+$("empty").hidden = false;
+window.office = { update, people, paper };
+post({ ready: true });
+</script>
+</body>
+</html>

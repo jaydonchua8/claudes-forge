@@ -8,10 +8,16 @@ SETTINGS="$HOME/.claude/settings.json"
 PLIST="$HOME/Library/LaunchAgents/dev.jaydon.notchforge.plist"
 mkdir -p "$DIR" "$HOME/.claude" "$HOME/Library/LaunchAgents"
 
-# 1. hook script: appends one trimmed JSON line per Claude Code event
+# 1. hook script: appends one trimmed JSON line per Claude Code event.
+#    Claude's final message keeps its start and end, for the spoken update.
 cat > "$HOOK" <<'EOF'
 #!/bin/sh
-/usr/bin/jq -c 'del(.tool_response) | walk(if type == "string" then .[0:400] else . end)' \
+/usr/bin/jq -c '
+  .last_assistant_message as $m
+  | del(.tool_response) | walk(if type == "string" then .[0:400] else . end)
+  | if ($m | type) == "string" then .last_assistant_message =
+      ($m | if length > 2400 then .[0:1600] + "\n\n" + .[-800:] else . end) else . end
+  | .app = (env.__CFBundleIdentifier // "")' \
   >> "$HOME/.notchforge/events.jsonl" 2>/dev/null
 exit 0
 EOF
@@ -41,6 +47,7 @@ cat > "$PLIST" <<EOF
   <key>ProgramArguments</key>
   <array><string>$HOME/Applications/NotchForge.app/Contents/MacOS/NotchForge</string></array>
   <key>RunAtLoad</key><true/>
+  <key>ProcessType</key><string>Interactive</string>
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
 </dict>
 </plist>
@@ -49,3 +56,6 @@ pkill -x NotchForge 2>/dev/null || true
 launchctl bootout "gui/$(id -u)" "$PLIST" 2>/dev/null || true
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 echo "installed"
+echo "Two steps by hand, to see Claude outside Claude Code:"
+echo "  Claude app: allow NotchForge in System Settings > Privacy & Security > Accessibility"
+echo "  claude.ai:  chrome://extensions > Developer mode > Load unpacked > $(cd "$(dirname "$0")" && pwd)/chrome"

@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Claude's Forge for claude.ai",
+  "version": "1.0",
+  "description": "Tells the Claude's Forge app on this Mac when a claude.ai chat is working. Never reads messages.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtq+hd+tOqcw9w88yy6XoQCEE8+ubcfadyBpExdXrpBHXUwrARe9Z2d3X0gxWPPDi3ohZF0l/04zuSUtbAw0QRHhUE7JNme6sdH+X2NJ07MCxXjNK/oh5BdX/hWiKsJ7/4QMCxKs93UrBcFLNlQujsIReRl6PQVVqIbduJN5u05Ds+3gMXdKSOVKrQw9lvrtX0a2For7BfjmW2BPNqdkmazNMvmMt7hfeld/SR8KyRgr3zTLy1r60dlb8mnGeY4DdNmVgEJ5scaUb6lAf91+g0kXHu/A1KvkxJ5U6eBhCPcmxAnG+WAL2AAJv3+W9Fjx+zgc0DZmkobbfM6Jm8LsXAQIDAQAB",
+  "minimum_chrome_version": "116",
+  "host_permissions": [
+    "http://127.0.0.1:47615/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://claude.ai/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
